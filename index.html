@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FilmGround</title>
+    <link rel="stylesheet" href="style.css">
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+<body>
+<header>
+    <h1>Film<span>Ground</span></h1>
+    <p>Virtual Film Studio</p>
+
+    <button id="togglePanel" aria-expanded="true"
+        aria-controls="director-panel">
+        Hide Panel
+    </button>
+</header>
+
+    <div id="workspace">
+    <div id="viewport">
+        <div class="view-label">STUDIO VIEW</div>
+    </div>
+
+    <aside id="director-panel">
+        <h2>Director's View</h2>
+        <div id="camera-preview"></div>
+        <p class="preview-info">Live Camera Feed | 16:9</p>
+        <div class="control-section">
+    <h3>Camera Position</h3>
+    <label>Camera Model</label>
+    <select id="cameraType">
+        <option value="camera1">Cinema Camera 1</option>
+        <option value="camera2" selected>Cinema Camera 2</option>
+    </select>
+
+    <label>X - Horizontal</label>
+    <input type="range" id="cameraX"
+        min="-5" max="5" step="0.1" value="2.5">
+
+    <label>Y - Height</label>
+    <input type="range" id="cameraY"
+        min="0.2" max="5" step="0.1" value="1.7">
+
+    <label>Z - Distance</label>
+    <input type="range" id="cameraZ"
+        min="-4" max="8" step="0.1" value="4">
+</div>
+
+<div class="control-section">
+    <h3>Camera Rotation</h3>
+
+    <label>Pan</label>
+    <input type="range" id="cameraPan"
+        min="-180" max="180" value="0">
+
+    <label>Tilt</label>
+    <input type="range" id="cameraTilt"
+        min="-90" max="90" value="-3">
+</div>
+
+<div class="control-section">
+    <h3>Lens Settings</h3>
+
+    <label>Focal Length</label>
+    <select id="focalLength">
+        <option value="24">24mm - Wide Angle</option>
+        <option value="35" selected>35mm</option>
+        <option value="50">50mm</option>
+        <option value="85">85mm - Portrait</option>
+    </select>
+</div>
+
+<button id="resetCamera">Reset Camera</button>
+
+<div class="control-section">
+    <h3>Studio Lighting</h3>
+
+    <label>Ambient Light</label>
+    <input type="range" id="ambientIntensity"
+        min="0" max="2" step="0.05" value="0.3">
+
+    <label>Select Light</label>
+    <select id="selectedLight">
+        <option value="key">Key Light</option>
+        <option value="fill">Fill Light</option>
+        <option value="back">Back Light</option>
+    </select>
+
+    <div class="light-settings">
+        <label>Enabled</label>
+        <input type="checkbox" id="lightEnabled" checked>
+
+        <label>Intensity</label>
+        <input type="range" id="lightIntensity"
+            min="0" max="200" step="1" value="80">
+
+        <label>Light Color</label>
+        <input type="color" id="lightColor"
+            value="#ffffff">
+
+        <label>X - Horizontal</label>
+        <input type="range" id="lightX"
+            min="-5" max="5" step="0.1" value="5">
+
+        <label>Y - Height</label>
+        <input type="range" id="lightY"
+            min="0.5" max="5" step="0.1" value="4">
+
+        <label>Z - Distance</label>
+        <input type="range" id="lightZ"
+            min="-4" max="5" step="0.1" value="3">
+    </div>
+</div>
+
+    </aside>
+</div>
+
+    <script type="module" src="main.js"></script>
+</body>
+</html>
