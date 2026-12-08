@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -16,6 +17,7 @@
     </script>
 </head>
 <body>
+
 <header>
     <h1>Film<span>Ground</span></h1>
     <p>Virtual Film Studio</p>
@@ -26,7 +28,8 @@
     </button>
 </header>
 
-    <div id="workspace">
+<div id="workspace">
+
     <div id="viewport">
         <div class="view-label">STUDIO VIEW</div>
     </div>
@@ -34,170 +37,230 @@
     <div id="panelResizer" title="Drag to resize"></div>
 
     <aside id="director-panel">
-        <div class="preview-header">
-    <h2>Director's View</h2>
 
-    <button id="expandPreview" title="Expand camera view">
-        ⛶
-    </button>
-</div>
+        <div id="monitorDock">
+            <section id="directorMonitor">
 
-<div id="preview-container">
-    <div id="camera-preview"></div>
+                <div class="preview-header">
+                    <h2>Director's View</h2>
 
-    <p class="preview-info" id="previewInfo">
-        Super 35 Cinema | Live Camera Feed | 16:9
-    </p>
-</div>
-    <div class="settings-toolbar">
-        <button id="collapseAll">Collapse All</button>
-        <button id="expandAll">Expand All</button>
-    </div>
-    <details class="control-section" open>
-        <summary>Scene Cameras</summary>
+                    <button id="floatPreview" title="Float or dock monitor">
+                        Float
+                    </button>
 
-        <label>Active Camera</label>
-        <select id="activeCameraSelect">
-            <option value="A">Super 35 Cinema (A)</option>
-        </select>
+                    <button id="expandPreview" title="Expand camera view">
+                        ⛶
+                    </button>
+                </div>
 
-        <button id="addCamera">+ Add Camera</button>
-        <button id="removeCamera" disabled>Remove Camera</button>
+                <div id="preview-container">
+                    <div id="camera-preview"></div>
 
-        <label>Camera Guides</label>
-        <select id="cameraGuides">
-            <option value="all">Show All Cameras</option>
-            <option value="selected" selected>Selected Camera Only</option>
-            <option value="none">Hide All Guides</option>
-        </select>
-    </details>
+                    <p class="preview-info" id="previewInfo">
+                        Super 35 Cinema | Live Camera Feed | 16:9
+                    </p>
+                </div>
 
-<details class="control-section">
-    <summary>Camera Position</summary>
+            </section>
+        </div>
 
-    <label>Camera Model</label>
-    <select id="cameraType">
-        <option value="camera1">Full-Frame Cinema</option>
-        <option value="camera2" selected>Super 35 Cinema</option>
-    </select>
+        <nav id="settingsTabs" aria-label="Settings categories"></nav>
 
-    <label>X - Horizontal</label>
-    <input type="range" id="cameraX"
-        min="-5" max="5" step="0.1" value="2.5">
+        <div class="settings-toolbar">
+            <button id="collapseAll">Collapse All</button>
+            <button id="expandAll">Expand All</button>
+        </div>
 
-    <label>Y - Height</label>
-    <input type="range" id="cameraY"
-        min="0.2" max="5" step="0.1" value="1.7">
+        <!-- SCENE CAMERAS -->
 
-    <label>Z - Distance</label>
-    <input type="range" id="cameraZ"
-        min="-4" max="8" step="0.1" value="4">
-</details>
+        <details class="control-section" open>
+            <summary>Scene Cameras</summary>
 
-<details class="control-section">
-    <summary>Camera Rotation</summary>
+            <label>Active Camera</label>
+            <select id="activeCameraSelect">
+                <option value="A">Super 35 Cinema (A)</option>
+            </select>
 
-    <label>Pan</label>
-    <input type="range" id="cameraPan"
-        min="-180" max="180" value="0">
+            <button id="addCamera">+ Add Camera</button>
+            <button id="removeCamera" disabled>Remove Camera</button>
 
-    <label>Tilt</label>
-    <input type="range" id="cameraTilt"
-        min="-90" max="90" value="-3">
-</details>
+            <label>Camera Guides</label>
+            <select id="cameraGuides">
+                <option value="all">Show All Cameras</option>
+                <option value="selected" selected>
+                    Selected Camera Only
+                </option>
+                <option value="none">Hide All Guides</option>
+            </select>
+        </details>
 
-<details class="control-section">
-    <summary>Lens Settings</summary>
+        <!-- CAMERA POSITION -->
 
-    <label>Focal Length</label>
-    <select id="focalLength">
-        <option value="24">24mm - Wide Angle</option>
-        <option value="35" selected>35mm</option>
-        <option value="50">50mm</option>
-        <option value="85">85mm - Portrait</option>
-    </select>
-</details>
+        <details class="control-section">
+            <summary>Camera Position</summary>
 
-<button id="resetCamera">Reset Camera</button>
+            <label>Camera Model</label>
+            <select id="cameraType">
+                <option value="camera1">Full-Frame Cinema</option>
+                <option value="camera2" selected>Super 35 Cinema</option>
+            </select>
 
-<details class="control-section">
-    <summary>Studio Lighting</summary>
+            <label>X - Horizontal</label>
+            <input type="range" id="cameraX"
+                min="-5" max="5" step="0.1" value="2.5">
 
-    <label>General Studio Light</label>
-    <input type="range" id="ambientIntensity"
-        min="0" max="2" step="0.05" value="0.3">
+            <label>Y - Height</label>
+            <input type="range" id="cameraY"
+                min="0.2" max="5" step="0.1" value="1.7">
 
-    <label>Select Light</label>
-    <select id="selectedLight">
-        <option value="key">Key Light</option>
-        <option value="fill">Fill Light</option>
-        <option value="back">Back Light</option>
-    </select>
+            <label>Z - Distance</label>
+            <input type="range" id="cameraZ"
+                min="-4" max="8" step="0.1" value="4">
+        </details>
 
-    <div class="light-settings">
-        <label>Enabled</label>
-        <input type="checkbox" id="lightEnabled" checked>
+        <!-- CAMERA ROTATION -->
 
-        <label>Intensity</label>
-        <input type="range" id="lightIntensity"
-            min="0" max="200" step="1" value="80">
+        <details class="control-section">
+            <summary>Camera Rotation</summary>
 
-        <label>Light Color</label>
-        <input type="color" id="lightColor"
-            value="#ffffff">
+            <label>Pan</label>
+            <input type="range" id="cameraPan"
+                min="-180" max="180" value="0">
 
-        <label>X - Horizontal</label>
-        <input type="range" id="lightX"
-            min="-5" max="5" step="0.1" value="5">
+            <label>Tilt</label>
+            <input type="range" id="cameraTilt"
+                min="-90" max="90" value="-3">
+        </details>
 
-        <label>Y - Height</label>
-        <input type="range" id="lightY"
-            min="0.5" max="5" step="0.1" value="4">
+        <!-- LENS SETTINGS -->
 
-        <label>Z - Distance</label>
-        <input type="range" id="lightZ"
-            min="-4" max="5" step="0.1" value="3">
+        <details class="control-section">
+            <summary>Lens Settings</summary>
 
-        <label>Pan - Horizontal Rotation</label>
-        <input type="range" id="lightPan"
-            min="-180" max="180" step="1" value="0">
+            <label>Focal Length</label>
+            <select id="focalLength">
+                <option value="24">24mm - Wide Angle</option>
+                <option value="35" selected>35mm</option>
+                <option value="50">50mm</option>
+                <option value="85">85mm - Portrait</option>
+            </select>
+        </details>
 
-        <label>Tilt - Vertical Rotation</label>
-        <input type="range" id="lightTilt"
-            min="-90" max="90" step="1" value="0">
-    </div>
-    
-</details>
-    <details class="control-section">
-        <summary>Actor Controls</summary>
+        <button id="resetCamera">Reset Camera</button>
 
-        <label>Selected Actor</label>
-        <select id="selectedActor">
-            <option value="james">James</option>
-        </select>
+        <!-- STUDIO LIGHTING -->
 
-        <label>X - Horizontal</label>
-        <input type="range" id="actorX"
-            min="-5" max="5" step="0.1" value="2.5">
+        <details class="control-section">
+            <summary>Studio Lighting</summary>
 
-        <label>Y - Height</label>
-        <input type="range" id="actorY"
-            min="0.11" max="3.11" step="0.1" value="0.11">
+            <label>General Studio Light</label>
+            <input type="range" id="ambientIntensity"
+                min="0" max="2" step="0.05" value="0.3">
 
-        <label>Z - Distance</label>
-        <input type="range" id="actorZ"
-            min="-4" max="5" step="0.1" value="-1">
+            <label>Select Light</label>
+            <select id="selectedLight">
+                <option value="key">Key Light</option>
+                <option value="fill">Fill Light</option>
+                <option value="back">Back Light</option>
+            </select>
 
-        <label>Rotation</label>
-        <input type="range" id="actorRotation"
-            min="-180" max="180" step="1" value="0">
+            <div class="light-settings">
 
-        <button id="resetActor">Reset Actor</button>
-    </details>
+                <label>Enabled</label>
+                <input type="checkbox" id="lightEnabled" checked>
+
+                <label>Intensity</label>
+                <input type="range" id="lightIntensity"
+                    min="0" max="200" step="1" value="80">
+
+                <label>Light Color</label>
+                <input type="color" id="lightColor"
+                    value="#ffffff">
+
+                <label>X - Horizontal</label>
+                <input type="range" id="lightX"
+                    min="-5" max="5" step="0.1" value="5">
+
+                <label>Y - Height</label>
+                <input type="range" id="lightY"
+                    min="0.5" max="5" step="0.1" value="4">
+
+                <label>Z - Distance</label>
+                <input type="range" id="lightZ"
+                    min="-4" max="5" step="0.1" value="3">
+
+                <label>Pan - Horizontal Rotation</label>
+                <input type="range" id="lightPan"
+                    min="-180" max="180" step="1" value="0">
+
+                <label>Tilt - Vertical Rotation</label>
+                <input type="range" id="lightTilt"
+                    min="-90" max="90" step="1" value="0">
+
+            </div>
+        </details>
+
+        <!-- ACTOR CONTROLS -->
+
+        <details class="control-section">
+            <summary>Actor Controls</summary>
+
+            <label>Selected Actor</label>
+            <select id="selectedActor">
+                <option value="james">James</option>
+            </select>
+
+            <label>X - Horizontal</label>
+            <input type="range" id="actorX"
+                min="-5" max="5" step="0.1" value="2.5">
+
+            <label>Y - Height</label>
+            <input type="range" id="actorY"
+                min="0.11" max="3.11" step="0.1" value="0.11">
+
+            <label>Z - Distance</label>
+            <input type="range" id="actorZ"
+                min="-4" max="5" step="0.1" value="-1">
+
+            <label>Rotation</label>
+            <input type="range" id="actorRotation"
+                min="-180" max="180" step="1" value="0">
+
+            <button id="resetActor">Reset Actor</button>
+        </details>
 
     </aside>
 </div>
 
-    <script type="module" src="main.js"></script>
+<!-- BOTTOM CONTROL TOOLBAR -->
+
+<footer id="studioToolbar">
+
+    <span id="modeStatus">Studio Controls</span>
+
+    <button id="switchMode">
+        Switch to Camera Controls
+    </button>
+
+    <button id="cameraMove" hidden>
+        Move camera
+    </button>
+
+    <button id="cameraRotate" hidden>
+        Rotate camera
+    </button>
+
+    <button id="toolbarFloat">
+        Float monitor
+    </button>
+
+    <span id="modeHelp">
+        W: Move light · E: Rotate light
+    </span>
+
+</footer>
+
+<script type="module" src="main.js"></script>
+
 </body>
 </html>

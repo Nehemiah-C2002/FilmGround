@@ -360,3 +360,22 @@ body.resizing {
 #selectedActor {
     margin-bottom: 20px;
 }
+/* Workspace update */
+#workspace {position:relative;height:calc(100dvh - 65px - 56px);overflow:hidden;}
+#studioToolbar {height:56px;display:flex;align-items:center;gap:8px;padding:6px 14px;background:#171717;border-top:1px solid #444;overflow-x:auto;white-space:nowrap;}
+#modeStatus {color:#ffcc00;font-weight:bold;font-size:13px;}
+#modeHelp {color:#aaa;font-size:12px;}
+button {background:#292929;color:#eee;border:1px solid #555;border-radius:4px;padding:7px 10px;cursor:pointer;}
+button:hover {border-color:#ffcc00;}button:disabled {opacity:.45;cursor:not-allowed;}button[aria-pressed=true]{color:#ffcc00;border-color:#ffcc00;}
+[hidden]{display:none!important;}
+#settingsTabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:14px;}
+#settingsTabs button {font-size:13px;}
+.control-section {margin-top:10px;padding-top:4px;}
+.control-section select,.control-section input[type=range]{margin-bottom:12px;}
+.preview-header h2,#director-panel .preview-header h2 {margin:0;font-size:15px;flex:1;}
+.preview-header {margin-bottom:8px;gap:5px;}
+#directorMonitor.floating {position:absolute;z-index:20;background:#191919;border:1px solid #666;border-radius:7px;padding:9px;resize:horizontal;overflow:auto;min-width:180px;box-shadow:0 5px 24px #0009;}
+#directorMonitor.floating .preview-header {cursor:move;touch-action:none;user-select:none;}
+#directorMonitor.floating #camera-preview {aspect-ratio:16/9;}
+#directorMonitor .preview-info {margin-top:6px;}
+#recordStatus {font-size:13px;color:#ffcc00;}
