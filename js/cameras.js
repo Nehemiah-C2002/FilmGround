@@ -1,0 +1,144 @@
+import * as THREE from 'three';
+
+export function init(shared) {
+    Object.defineProperty(shared, 'activeCameraId', { get: () => activeCameraId, set: value => { activeCameraId = value; } });
+    Object.defineProperty(shared, 'getActiveCamera', { get: () => getActiveCamera });
+    Object.defineProperty(shared, 'applyCameraSettings', { get: () => applyCameraSettings });
+    Object.defineProperty(shared, 'cameraConfigs', { get: () => cameraConfigs });
+    Object.defineProperty(shared, 'cinemaCameras', { get: () => cinemaCameras });
+    Object.defineProperty(shared, 'createCinemaCamera', { get: () => createCinemaCamera });
+    Object.defineProperty(shared, 'loadCameraModel', { get: () => loadCameraModel });
+    // Multi-camera system
+    const cameraConfigs = {
+        camera1: {
+            path: 'assets/models/camera1.glb',
+            name: 'Full-Frame Cinema',
+            scale: 0.3,
+            rotationY: Math.PI / 2,
+            offsetY: -0.6,
+            sensorWidth: 36
+        },
+
+        camera2: {
+            path: 'assets/models/camera2.glb',
+            name: 'Super 35 Cinema',
+            scale: 1.2,
+            rotationY: -Math.PI / 2,
+            offsetY: 0,
+            sensorWidth: 24.9
+        }
+    };
+
+    const cinemaCameras = {};
+    let activeCameraId = 'A';
+
+    function createCinemaCamera(id, modelType) {
+        const cinemaCamera = new THREE.PerspectiveCamera(
+            45, 16 / 9, 0.1, 15
+        );
+
+        const settings = {
+            x: id === 'A' ? 2.5 : -1,
+            y: 1.7,
+            z: 4,
+            pan: id === 'A' ? 0 : -35,
+            tilt: -3,
+            focalLength: 35
+        };
+
+        shared.scene.add(cinemaCamera);
+
+        const helper = new THREE.CameraHelper(cinemaCamera);
+        shared.scene.add(helper);
+
+        const cameraData = {
+            id: id,
+            camera: cinemaCamera,
+            helper: helper,
+            model: null,
+            modelType: modelType,
+            config: cameraConfigs[modelType],
+            settings: settings,
+            defaults: { ...settings },
+            loadId: 0
+        };
+
+        cinemaCameras[id] = cameraData;
+
+        applyCameraSettings(cameraData);
+        loadCameraModel(cameraData, modelType);
+
+        return cameraData;
+    }
+
+    function applyCameraSettings(cameraData) {
+        const cam = cameraData.camera;
+        const settings = cameraData.settings;
+
+        cam.position.set(
+            settings.x,
+            settings.y,
+            settings.z
+        );
+
+        cam.rotation.order = 'YXZ';
+
+        cam.rotation.set(
+            THREE.MathUtils.degToRad(settings.tilt),
+            THREE.MathUtils.degToRad(settings.pan),
+            0
+        );
+
+        cam.filmGauge = cameraConfigs[cameraData.modelType].sensorWidth;
+        cam.setFocalLength(settings.focalLength);
+        cam.updateProjectionMatrix();
+        cam.updateMatrixWorld(true);
+
+        cameraData.helper.update();
+    }
+
+    function loadCameraModel(cameraData, modelType) {
+        const config = cameraConfigs[modelType];
+        const loadId = ++cameraData.loadId;
+
+        cameraData.modelType = modelType;
+
+        shared.loader.load(
+            config.path,
+            (gltf) => {
+                if (
+                    loadId !== cameraData.loadId ||
+                    cinemaCameras[cameraData.id] !== cameraData
+                ) {
+                    return;
+                }
+
+                if (cameraData.model) {
+                    shared.scene.remove(cameraData.model);
+                }
+
+                cameraData.config = config;
+                cameraData.model = gltf.scene;
+
+                cameraData.model.scale.setScalar(config.scale);
+
+                cameraData.model.traverse((child) => {
+                    if (child.isMesh) {
+                        child.castShadow = false;
+                        child.receiveShadow = true;
+                    }
+                });
+
+                shared.scene.add(cameraData.model);
+            },
+            undefined,
+            (error) => {
+                console.error('Error loading camera:', error);
+            }
+        );
+    }
+
+    function getActiveCamera() {
+        return cinemaCameras[activeCameraId];
+    }
+}
