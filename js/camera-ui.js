@@ -17,6 +17,11 @@ export function init(shared) {
     const cameraTilt = document.getElementById('cameraTilt');
     const focalLength = document.getElementById('focalLength');
     const cameraType = document.getElementById('cameraType');
+    cameraType.replaceChildren(
+    ...Object.entries(shared.cameraConfigs).map(
+        ([key, config]) => new Option(config.name, key)
+    )
+);
 
     const activeCameraSelect = document.getElementById('activeCameraSelect');
     const addCameraButton = document.getElementById('addCamera');

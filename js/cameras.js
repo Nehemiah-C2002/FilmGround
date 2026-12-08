@@ -26,7 +26,34 @@ export function init(shared) {
             rotationY: -Math.PI / 2,
             offsetY: 0,
             sensorWidth: 24.9
-        }
+        },
+
+        redDragon: {
+        path: 'assets/models/red-dragon.glb',
+        name: 'RED Dragon 8K',
+        scale: 1,
+        rotationY: 0,
+        offsetY: 0,
+        sensorWidth: 40.96
+    },
+
+    vintage: {
+        path: 'assets/models/vintage-camera.glb',
+        name: 'Vintage 35mm Film',
+        scale: 1,
+        rotationY: 0,
+        offsetY: 0,
+        sensorWidth: 24.89
+    },
+
+    imax: {
+        path: 'assets/models/imax.glb',
+        name: 'IMAX 15/65 Film',
+        scale: 1,
+        rotationY: -Math.PI / 2,
+        offsetY: 0,
+        sensorWidth: 70.41
+    }
     };
 
     const cinemaCameras = {};
