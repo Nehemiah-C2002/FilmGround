@@ -16,18 +16,6 @@ const camera = new THREE.PerspectiveCamera(60, viewport.clientWidth /
 
 camera.position.set(8, 5, 9);
 
-// Cinema camera
-const cinemaCamera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 15);
-
-cinemaCamera.position.set(2.5, 1.7, 4);
-cinemaCamera.lookAt(2.5, 1.4, -1);
-
-scene.add(cinemaCamera);
-
-// Cinema camera helper
-const cameraHelper = new THREE.CameraHelper(cinemaCamera);
-scene.add(cameraHelper);
-
 // Renderer
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(viewport.clientWidth, viewport.clientHeight);
@@ -43,7 +31,8 @@ const previewRenderer = new THREE.WebGLRenderer({
 
 previewRenderer.setSize(
     preview.clientWidth,
-    preview.clientHeight
+    preview.clientHeight,
+    false
 );
 
 previewRenderer.shadowMap.enabled = true;
@@ -183,9 +172,7 @@ function loadModel(path, x, y, z, scale = 1) {
     );
 }
 
-// Physical cinema camera
-let cameraModel;
-
+// Multi-camera system
 const cameraConfigs = {
     camera1: {
         path: 'assets/models/camera1.glb',
@@ -202,37 +189,106 @@ const cameraConfigs = {
     }
 };
 
-let activeCamera = cameraConfigs.camera2;
-let cameraLoadId = 0;
+const cinemaCameras = {};
+let activeCameraId = 'A';
 
-function loadCamera(cameraType) {
-    const config = cameraConfigs[cameraType];
-    const loadId = ++cameraLoadId;
+function createCinemaCamera(id, modelType) {
+    const cinemaCamera = new THREE.PerspectiveCamera(
+        45, 16 / 9, 0.1, 15
+    );
+
+    const settings = {
+        x: id === 'A' ? 2.5 : -1,
+        y: 1.7,
+        z: 4,
+        pan: id === 'A' ? 0 : -35,
+        tilt: -3,
+        focalLength: 35
+    };
+
+    scene.add(cinemaCamera);
+
+    const helper = new THREE.CameraHelper(cinemaCamera);
+    scene.add(helper);
+
+    const cameraData = {
+        id: id,
+        camera: cinemaCamera,
+        helper: helper,
+        model: null,
+        modelType: modelType,
+        config: cameraConfigs[modelType],
+        settings: settings,
+        defaults: { ...settings },
+        loadId: 0
+    };
+
+    cinemaCameras[id] = cameraData;
+
+    applyCameraSettings(cameraData);
+    loadCameraModel(cameraData, modelType);
+
+    return cameraData;
+}
+
+function applyCameraSettings(cameraData) {
+    const cam = cameraData.camera;
+    const settings = cameraData.settings;
+
+    cam.position.set(
+        settings.x,
+        settings.y,
+        settings.z
+    );
+
+    cam.rotation.order = 'YXZ';
+
+    cam.rotation.set(
+        THREE.MathUtils.degToRad(settings.tilt),
+        THREE.MathUtils.degToRad(settings.pan),
+        0
+    );
+
+    cam.setFocalLength(settings.focalLength);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld(true);
+
+    cameraData.helper.update();
+}
+
+function loadCameraModel(cameraData, modelType) {
+    const config = cameraConfigs[modelType];
+    const loadId = ++cameraData.loadId;
+
+    cameraData.modelType = modelType;
 
     loader.load(
         config.path,
         (gltf) => {
-            if (loadId !== cameraLoadId) {
+            if (
+                loadId !== cameraData.loadId ||
+                cinemaCameras[cameraData.id] !== cameraData
+            ) {
                 return;
             }
 
-            if (cameraModel) {
-                scene.remove(cameraModel);
+            if (cameraData.model) {
+                scene.remove(cameraData.model);
             }
 
-            activeCamera = config;
-            cameraModel = gltf.scene;
+            cameraData.config = config;
+            cameraData.model = gltf.scene;
 
-            cameraModel.scale.setScalar(activeCamera.scale);
+            cameraData.model.scale.setScalar(config.scale);
 
-            cameraModel.traverse((child) => {
+            cameraData.model.traverse((child) => {
                 if (child.isMesh) {
                     child.castShadow = false;
                     child.receiveShadow = true;
                 }
             });
 
-            scene.add(cameraModel);
+            scene.add(cameraData.model);
         },
         undefined,
         (error) => {
@@ -241,13 +297,9 @@ function loadCamera(cameraType) {
     );
 }
 
-const cameraType = document.getElementById('cameraType');
-
-cameraType.addEventListener('change', () => {
-    loadCamera(cameraType.value);
-});
-
-loadCamera(cameraType.value);
+function getActiveCamera() {
+    return cinemaCameras[activeCameraId];
+}
 
 // Actor
 const fbxLoader = new FBXLoader();
@@ -282,6 +334,7 @@ fbxLoader.load(
         console.error('Error loading James:', error);
     }
 );
+
 // Cinema camera controls
 const cameraX = document.getElementById('cameraX');
 const cameraY = document.getElementById('cameraY');
@@ -289,30 +342,135 @@ const cameraZ = document.getElementById('cameraZ');
 
 const cameraPan = document.getElementById('cameraPan');
 const cameraTilt = document.getElementById('cameraTilt');
-
 const focalLength = document.getElementById('focalLength');
+const cameraType = document.getElementById('cameraType');
 
-function updateCinemaCamera() {
-    cinemaCamera.position.set(
-        Number(cameraX.value),
-        Number(cameraY.value),
-        Number(cameraZ.value)
-    );
+const activeCameraSelect = document.getElementById('activeCameraSelect');
+const addCameraButton = document.getElementById('addCamera');
+const removeCameraButton = document.getElementById('removeCamera');
+const previewInfo = document.getElementById('previewInfo');
 
-    cinemaCamera.rotation.order = 'YXZ';
+const cameraGuides = document.getElementById('cameraGuides');
 
-    cinemaCamera.rotation.set(
-        THREE.MathUtils.degToRad(Number(cameraTilt.value)),
-        THREE.MathUtils.degToRad(Number(cameraPan.value)),
-        0
-    );
-
-    cinemaCamera.setFocalLength(Number(focalLength.value));
-    cinemaCamera.updateProjectionMatrix();
-
-    cameraHelper.update();
+function shouldShowCameraGuide(cameraData) {
+    return cameraGuides.value === 'all' ||
+        (
+            cameraGuides.value === 'selected' &&
+            cameraData.id === activeCameraId
+        );
 }
 
+// Update the selected camera
+function updateCinemaCamera() {
+    const cameraData = getActiveCamera();
+
+    cameraData.settings = {
+        x: Number(cameraX.value),
+        y: Number(cameraY.value),
+        z: Number(cameraZ.value),
+        pan: Number(cameraPan.value),
+        tilt: Number(cameraTilt.value),
+        focalLength: Number(focalLength.value)
+    };
+
+    applyCameraSettings(cameraData);
+}
+
+// Display the selected camera's settings
+function syncCameraControls() {
+    const cameraData = getActiveCamera();
+    const settings = cameraData.settings;
+
+    cameraX.value = settings.x;
+    cameraY.value = settings.y;
+    cameraZ.value = settings.z;
+
+    cameraPan.value = settings.pan;
+    cameraTilt.value = settings.tilt;
+
+    focalLength.value = settings.focalLength;
+    cameraType.value = cameraData.modelType;
+
+    previewInfo.textContent =
+        `Camera ${activeCameraId} | Live Camera Feed | 16:9`;
+}
+
+// Refresh camera dropdown
+function refreshCameraList() {
+    activeCameraSelect.innerHTML = '';
+
+    const ids = Object.keys(cinemaCameras).sort();
+
+    ids.forEach((id) => {
+        const option = document.createElement('option');
+
+        option.value = id;
+        option.textContent = `Camera ${id}`;
+
+        activeCameraSelect.appendChild(option);
+    });
+
+    activeCameraSelect.value = activeCameraId;
+
+    addCameraButton.disabled = ids.length >= 2;
+    removeCameraButton.disabled = ids.length <= 1;
+}
+
+// Switch active camera
+activeCameraSelect.addEventListener('change', () => {
+    activeCameraId = activeCameraSelect.value;
+    syncCameraControls();
+});
+
+// Add camera
+addCameraButton.addEventListener('click', () => {
+    if (Object.keys(cinemaCameras).length >= 2) {
+        return;
+    }
+
+    const id = cinemaCameras.A ? 'B' : 'A';
+
+    createCinemaCamera(id, id === 'A' ? 'camera2' : 'camera1');
+
+    activeCameraId = id;
+
+    refreshCameraList();
+    syncCameraControls();
+});
+
+// Remove camera
+removeCameraButton.addEventListener('click', () => {
+    if (Object.keys(cinemaCameras).length <= 1) {
+        return;
+    }
+
+    const cameraData = getActiveCamera();
+
+    cameraData.loadId++;
+
+    scene.remove(cameraData.camera);
+    scene.remove(cameraData.helper);
+
+    cameraData.helper.dispose();
+
+    if (cameraData.model) {
+        scene.remove(cameraData.model);
+    }
+
+    delete cinemaCameras[activeCameraId];
+
+    activeCameraId = Object.keys(cinemaCameras)[0];
+
+    refreshCameraList();
+    syncCameraControls();
+});
+
+// Change physical camera model
+cameraType.addEventListener('change', () => {
+    loadCameraModel(getActiveCamera(), cameraType.value);
+});
+
+// Camera input listeners
 const cameraInputs = [
     cameraX,
     cameraY,
@@ -326,42 +484,43 @@ cameraInputs.forEach((input) => {
     input.addEventListener('input', updateCinemaCamera);
 });
 
+// Reset selected camera
 document.getElementById('resetCamera').addEventListener('click', () => {
-    cameraX.value = 2.5;
-    cameraY.value = 1.7;
-    cameraZ.value = 4;
+    const cameraData = getActiveCamera();
 
-    cameraPan.value = 0;
-    cameraTilt.value = -3;
+    cameraData.settings = { ...cameraData.defaults };
 
-    focalLength.value = 35;
-
-    updateCinemaCamera();
+    applyCameraSettings(cameraData);
+    syncCameraControls();
 });
 
-updateCinemaCamera();
+// Initialize Camera A
+createCinemaCamera('A', 'camera2');
+
+refreshCameraList();
+syncCameraControls();
+
 
 // Window resizing
 function resizeViews() {
-    camera.aspect = viewport.clientWidth / viewport.clientHeight;
-    camera.updateProjectionMatrix();
+    if (viewport.clientWidth > 0 && viewport.clientHeight > 0) {
+        camera.aspect =
+            viewport.clientWidth / viewport.clientHeight;
 
-    renderer.setSize(
-        viewport.clientWidth,
-        viewport.clientHeight
-    );
+        camera.updateProjectionMatrix();
+
+        renderer.setSize(
+            viewport.clientWidth,
+            viewport.clientHeight
+        );
+    }
 
     if (preview.clientWidth > 0 && preview.clientHeight > 0) {
         previewRenderer.setSize(
             preview.clientWidth,
-            preview.clientHeight
+            preview.clientHeight,
+            false
         );
-
-        cinemaCamera.aspect =
-            preview.clientWidth / preview.clientHeight;
-
-        cinemaCamera.updateProjectionMatrix();
-        cameraHelper.update();
     }
 }
 
@@ -371,28 +530,132 @@ window.addEventListener('resize', resizeViews);
 const directorPanel = document.getElementById('director-panel');
 const togglePanel = document.getElementById('togglePanel');
 
-togglePanel.addEventListener('click', () => {
-    directorPanel.classList.toggle('hidden');
+// Draggable director panel
+const workspace = document.getElementById('workspace');
+const panelResizer = document.getElementById('panelResizer');
 
-    const isHidden = directorPanel.classList.contains('hidden');
+let isResizing = false;
 
-    togglePanel.textContent = isHidden
-        ? 'Show Panel'
-        : 'Hide Panel';
+panelResizer.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
 
-    togglePanel.setAttribute('aria-expanded', String(!isHidden));
+    event.preventDefault();
+
+    isResizing = true;
+
+    panelResizer.setPointerCapture(event.pointerId);
+    panelResizer.classList.add('dragging');
+    document.body.classList.add('resizing');
+});
+
+panelResizer.addEventListener('pointermove', (event) => {
+    if (!isResizing) return;
+
+    const bounds = workspace.getBoundingClientRect();
+
+    const newWidth = bounds.right - event.clientX;
+
+    const percentage = (newWidth / bounds.width) * 100;
+
+    const clampedWidth = Math.max(
+        25,
+        Math.min(75, percentage)
+    );
+
+    directorPanel.style.width = `${clampedWidth}%`;
 
     resizeViews();
 });
 
+    function stopResizing() {
+        isResizing = false;
+
+        panelResizer.classList.remove('dragging');
+        document.body.classList.remove('resizing');
+    }
+
+    panelResizer.addEventListener('pointerup', stopResizing);
+    panelResizer.addEventListener('pointercancel', stopResizing);
+    panelResizer.addEventListener('lostpointercapture', stopResizing);
+
+    // Double-click divider to restore default width
+    panelResizer.addEventListener('dblclick', () => {
+        directorPanel.style.width = '32%';
+
+        resizeViews();
+    });
+
+    togglePanel.addEventListener('click', () => {
+        directorPanel.classList.toggle('hidden');
+
+        panelResizer.classList.toggle('hidden', isHidden);
+
+        togglePanel.textContent = isHidden
+            ? 'Show Panel'
+            : 'Hide Panel';
+
+        togglePanel.setAttribute('aria-expanded', String(!isHidden));
+
+        resizeViews();
+    });
+
 resizeViews();
 
-// Lighting controls
-const lights = {
-    key: keyLight,
-    fill: fillLight,
-    back: backLight
-};
+    // Fullscreen director preview
+    const expandPreview = document.getElementById('expandPreview');
+
+    const previewContainer =
+        document.getElementById('preview-container');
+
+    expandPreview.addEventListener('click', async () => {
+        try {
+            if (!document.fullscreenElement) {
+                await previewContainer.requestFullscreen();
+            } else {
+                await document.exitFullscreen();
+            }
+        } catch (error) {
+            console.error('Fullscreen error:', error);
+        }
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+        requestAnimationFrame(resizeViews);
+    });
+
+    // Automatically resize when either view changes size
+    const viewResizeObserver = new ResizeObserver(() => {
+        resizeViews();
+    });
+
+    viewResizeObserver.observe(viewport);
+    viewResizeObserver.observe(preview);
+
+    // Lighting controls
+    const lights = {
+        key: keyLight,
+        fill: fillLight,
+        back: backLight
+    };
+
+// Collapsible settings
+const settingsSections = document.querySelectorAll(
+    'details.control-section'
+);
+
+document.getElementById('collapseAll')
+    .addEventListener('click', () => {
+        settingsSections.forEach((section) => {
+            section.open = false;
+        });
+    });
+
+document.getElementById('expandAll')
+    .addEventListener('click', () => {
+        settingsSections.forEach((section) => {
+            section.open = true;
+        });
+    });
 
 const selectedLight = document.getElementById('selectedLight');
 const lightEnabled = document.getElementById('lightEnabled');
@@ -467,51 +730,72 @@ function animate() {
     }
 
     controls.update();
-    cameraHelper.update();
 
-    // Synchronize physical camera with cinema camera
-    if (cameraModel) {
-        cameraModel.position.copy(cinemaCamera.position);
-        cameraModel.quaternion.copy(cinemaCamera.quaternion);
+    // Synchronize all physical cameras
+    Object.values(cinemaCameras).forEach((cameraData) => {
+        const cam = cameraData.camera;
 
-        const offset = new THREE.Vector3(
-            0,
-            activeCamera.offsetY,
-            0
-        );
+        cameraData.helper.update();
+        cameraData.helper.visible =
+        shouldShowCameraGuide(cameraData);
 
-        offset.applyQuaternion(cinemaCamera.quaternion);
+        if (cameraData.model) {
+            const model = cameraData.model;
+            const config = cameraData.config;
 
-        cameraModel.position.add(offset);
-        cameraModel.rotateY(activeCamera.rotationY);
-    }
+            model.position.copy(cam.position);
+            model.quaternion.copy(cam.quaternion);
+
+            const offset = new THREE.Vector3(
+                0,
+                config.offsetY,
+                0
+            );
+
+            offset.applyQuaternion(cam.quaternion);
+
+            model.position.add(offset);
+            model.rotateY(config.rotationY);
+
+            model.visible = true;
+        }
+    });
 
     // Render studio view
-    cameraHelper.visible = true;
     grid.visible = true;
-
-    if (cameraModel) {
-    cameraModel.visible = true;
-    }
 
     renderer.render(scene, camera);
 
-    // Render cinematic preview without editor helpers
-    cameraHelper.visible = false;
+    // Hide editor helpers
     grid.visible = false;
 
-    if (cameraModel) {
-    cameraModel.visible = false;
+    Object.values(cinemaCameras).forEach((cameraData) => {
+        cameraData.helper.visible = false;
+    });
+
+    const active = getActiveCamera();
+
+    // Hide only the camera currently filming
+    if (active.model) {
+        active.model.visible = false;
     }
 
+    // Render director's view
     if (!directorPanel.classList.contains('hidden')) {
-        previewRenderer.render(scene, cinemaCamera);
+        previewRenderer.render(scene, active.camera);
     }
 
-    cameraHelper.visible = true;
+    // Restore visibility
+    if (active.model) {
+        active.model.visible = true;
+    }
+
     grid.visible = true;
+
+    Object.values(cinemaCameras).forEach((cameraData) => {
+        cameraData.helper.visible =
+            shouldShowCameraGuide(cameraData);
+    });
 }
 
 animate();
-
-

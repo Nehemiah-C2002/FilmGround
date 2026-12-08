@@ -31,12 +31,51 @@
         <div class="view-label">STUDIO VIEW</div>
     </div>
 
+    <div id="panelResizer" title="Drag to resize"></div>
+
     <aside id="director-panel">
-        <h2>Director's View</h2>
-        <div id="camera-preview"></div>
-        <p class="preview-info">Live Camera Feed | 16:9</p>
-        <div class="control-section">
-    <h3>Camera Position</h3>
+        <div class="preview-header">
+    <h2>Director's View</h2>
+
+    <button id="expandPreview" title="Expand camera view">
+        ⛶
+    </button>
+</div>
+
+<div id="preview-container">
+    <div id="camera-preview"></div>
+
+    <p class="preview-info" id="previewInfo">
+        Camera A | Live Camera Feed | 16:9
+    </p>
+</div>
+    <details class="control-section" open>
+        <summary>Scene Cameras</summary>
+
+        <label>Active Camera</label>
+        <select id="activeCameraSelect">
+            <option value="A">Camera A</option>
+        </select>
+
+        <button id="addCamera">+ Add Camera</button>
+        <button id="removeCamera" disabled>Remove Camera</button>
+
+        <label>Camera Guides</label>
+        <select id="cameraGuides">
+            <option value="all">Show All Cameras</option>
+            <option value="selected" selected>Selected Camera Only</option>
+            <option value="none">Hide All Guides</option>
+        </select>
+    </details>
+
+<div class="settings-toolbar">
+    <button id="collapseAll">Collapse All</button>
+    <button id="expandAll">Expand All</button>
+</div>
+
+<details class="control-section">
+    <summary>Camera Position</summary>
+
     <label>Camera Model</label>
     <select id="cameraType">
         <option value="camera1">Cinema Camera 1</option>
@@ -54,10 +93,10 @@
     <label>Z - Distance</label>
     <input type="range" id="cameraZ"
         min="-4" max="8" step="0.1" value="4">
-</div>
+</details>
 
-<div class="control-section">
-    <h3>Camera Rotation</h3>
+<details class="control-section">
+    <summary>Camera Rotation</summary>
 
     <label>Pan</label>
     <input type="range" id="cameraPan"
@@ -66,10 +105,10 @@
     <label>Tilt</label>
     <input type="range" id="cameraTilt"
         min="-90" max="90" value="-3">
-</div>
+</details>
 
-<div class="control-section">
-    <h3>Lens Settings</h3>
+<details class="control-section">
+    <summary>Lens Settings</summary>
 
     <label>Focal Length</label>
     <select id="focalLength">
@@ -78,12 +117,12 @@
         <option value="50">50mm</option>
         <option value="85">85mm - Portrait</option>
     </select>
-</div>
+</details>
 
 <button id="resetCamera">Reset Camera</button>
 
-<div class="control-section">
-    <h3>Studio Lighting</h3>
+<details class="control-section">
+    <summary>Studio Lighting</summary>
 
     <label>Ambient Light</label>
     <input type="range" id="ambientIntensity"
@@ -120,7 +159,7 @@
         <input type="range" id="lightZ"
             min="-4" max="5" step="0.1" value="3">
     </div>
-</div>
+</details>
 
     </aside>
 </div>

@@ -193,3 +193,151 @@ canvas {
 #cameraType {
     margin-bottom: 20px;
 }
+
+.preview-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+#expandPreview {
+    background: #292929;
+    color: #ffcc00;
+    border: 1px solid #555;
+    border-radius: 4px;
+    padding: 6px 12px;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+#expandPreview:hover {
+    background: #444;
+}
+
+#addCamera,
+#removeCamera {
+    width: 100%;
+    margin-top: 8px;
+}
+
+#removeCamera:disabled,
+#addCamera:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+#cameraGuides {
+    margin-top: 5px;
+    margin-bottom: 10px;
+}
+
+#removeCamera {
+    margin-bottom: 15px;
+}
+
+.control-section summary {
+    color: #ffcc00;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    padding: 12px 0;
+    user-select: none;
+}
+
+.control-section summary:hover {
+    color: #ffe680;
+}
+
+.control-section[open] summary {
+    margin-bottom: 10px;
+}
+
+.settings-toolbar {
+    display: flex;
+    gap: 8px;
+    margin-top: 15px;
+}
+
+.settings-toolbar button {
+    flex: 1;
+    background: #292929;
+    color: #ddd;
+    border: 1px solid #555;
+    border-radius: 4px;
+    padding: 8px;
+    cursor: pointer;
+}
+
+.settings-toolbar button:hover {
+    border-color: #ffcc00;
+    color: #ffcc00;
+}
+
+/* Draggable panel divider */
+#panelResizer {
+    width: 6px;
+    flex-shrink: 0;
+    background: #333;
+    cursor: col-resize;
+    touch-action: none;
+    transition: background 0.15s;
+}
+
+#panelResizer:hover,
+#panelResizer.dragging {
+    background: #ffcc00;
+}
+
+#panelResizer.hidden {
+    display: none;
+}
+
+body.resizing {
+    cursor: col-resize;
+    user-select: none;
+}
+
+/* Resizable director panel */
+#director-panel {
+    width: 32%;
+    min-width: 25%;
+    max-width: 75%;
+    overflow-x: hidden;
+}
+
+/* Maintain cinematic aspect ratio */
+#camera-preview {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border: none;
+}
+
+#camera-preview canvas {
+    width: 100% !important;
+    height: 100% !important;
+    display: block;
+}
+
+/* Fullscreen director preview */
+#preview-container:fullscreen {
+    background: #000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+
+#preview-container:fullscreen #camera-preview {
+    width: min(100vw, calc((100vh - 40px) * 16 / 9));
+    height: auto;
+    aspect-ratio: 16 / 9;
+    flex-shrink: 0;
+}
+
+#preview-container:fullscreen .preview-info {
+    color: #aaa;
+    text-align: center;
+    margin-top: 10px;
+}
