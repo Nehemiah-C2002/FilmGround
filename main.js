@@ -23,6 +23,7 @@ renderer.setSize(viewport.clientWidth, viewport.clientHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 viewport.appendChild(renderer.domElement);
+
 // Director's view renderer
 const preview = document.getElementById('camera-preview');
 
