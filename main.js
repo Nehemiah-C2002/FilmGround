@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
 
 const viewport = document.getElementById('viewport');
 
@@ -45,6 +46,25 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.target.set(0, 1.5, -1);
 
+// Object manipulation controls
+const transformControls = new TransformControls(
+    camera,
+    renderer.domElement
+);
+
+transformControls.setMode('translate');
+transformControls.setSize(0.8);
+
+scene.add(transformControls.getHelper());
+
+// Disable orbit navigation while manipulating objects
+transformControls.addEventListener(
+    'dragging-changed',
+    (event) => {
+        controls.enabled = !event.value;
+    }
+);
+
 // Ambient lighting
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
 scene.add(ambientLight);
@@ -68,18 +88,7 @@ function createStudioLight(color, intensity, x, y, z) {
     return light;
 }
 
-// Three-point lighting
-const keyLight = createStudioLight(
-    0xffffff, 80, 5, 4, 3
-);
 
-const fillLight = createStudioLight(
-    0xffffff, 35, -2, 3, 3
-);
-
-const backLight = createStudioLight(
-    0xffffff, 60, 3, 4, -3.5
-);
 
 // Studio floor
 const floor = new THREE.Mesh(
@@ -147,6 +156,80 @@ createBox(5, 0.02, 4, 0x9c8067, 0, 0.13, -1.5);
 // 3D model loader
 const loader = new GLTFLoader();
 
+// Dynamic physical fixtures
+const studioLightModels = [];
+let equipmentScene, nextLightId = 1;
+
+function createEmissiveSurface(type) {
+
+    let geometry;
+
+    if (type === 'softbox') {
+        geometry = new THREE.PlaneGeometry(0.53, 2.15);
+    } else if (type === 'umbrella') {
+        geometry = new THREE.CircleGeometry(0.175, 48);
+    } else {
+        geometry = new THREE.CircleGeometry(0.15, 32);
+    }
+
+    const material = new THREE.MeshStandardMaterial({
+        color: 0xdddddd,
+        emissive: 0xffffff,
+        emissiveIntensity: 0,
+        side: THREE.FrontSide,
+        toneMapped: false
+    });
+
+    return new THREE.Mesh(geometry, material);
+}
+
+const fixtureTypes = {
+    softbox: {name:'Softbox', node:'SoftBox01_15', emitter:[-0.39,2.50,0], yaw:-Math.PI/2, angle:50, penumbra:.9},
+    umbrella: {name:'Umbrella', node:'UmFlash01_16', emitter:[-0.30,1.95,0], yaw:-Math.PI/2, angle:65, penumbra:1},
+    spotlight: {name:'Spotlight', node:'Flash01_13', emitter:[-0.34,1.40,0], yaw:-Math.PI/2, angle:25, penumbra:.2}
+};
+function addFixture(type,x=0,z=2,intensity=80) {
+    const cfg=fixtureTypes[type];
+    const source=equipmentScene?.getObjectByName(cfg.node);
+    if(!source) return;
+    const model=source.clone(true);
+    model.position.set(0,0,0); model.scale.setScalar(1);
+    model.rotation.set(0,-cfg.yaw,0);
+    const offset=new THREE.Vector3(...cfg.emitter).applyQuaternion(model.quaternion);
+    model.position.copy(offset).negate();
+    model.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;}});
+    const rig=new THREE.Group(); rig.rotation.order='YXZ';
+    rig.position.set(x,.11+cfg.emitter[1],z);
+    rig.rotation.y=Math.atan2(2.5-x,-1-z);
+    rig.add(model); scene.add(rig);
+
+    // Attach the glowing surface
+    const glow = createEmissiveSurface(type);
+
+    if (type === 'softbox') {
+        glow.position.set(0, -0.68, 0.03);
+    } else {
+        glow.position.set(0, 0, 0.03);
+    }
+
+    rig.add(glow);
+    const light=createStudioLight(0xffffff,intensity,x,rig.position.y,z);
+    light.angle=THREE.MathUtils.degToRad(cfg.angle); light.penumbra=cfg.penumbra;
+    const guide=new THREE.ArrowHelper(new THREE.Vector3(0,0,1),new THREE.Vector3(),2,0xffcc00);
+    rig.add(guide);
+    const f={id:String(nextLightId++),type,model,rig,light,guide,glow};
+    studioLightModels.push(f); refreshLights(f.id); return f;
+}
+function removeFixture(f) {
+    if(!f)return;
+    f.glow.geometry.dispose();
+    f.glow.material.dispose();
+    if(transformControls.object===f.rig)transformControls.detach();
+    scene.remove(f.rig,f.light,f.light.target); f.light.dispose(); f.guide.dispose();
+    studioLightModels.splice(studioLightModels.indexOf(f),1);
+}
+
+
 function loadModel(path, x, y, z, scale = 1) {
     loader.load(
         path,
@@ -176,16 +259,20 @@ function loadModel(path, x, y, z, scale = 1) {
 const cameraConfigs = {
     camera1: {
         path: 'assets/models/camera1.glb',
+        name: 'Full-Frame Cinema',
         scale: 0.3,
         rotationY: Math.PI / 2,
-        offsetY: -0.6
+        offsetY: -0.6,
+        sensorWidth: 36
     },
 
     camera2: {
         path: 'assets/models/camera2.glb',
+        name: 'Super 35 Cinema',
         scale: 1.2,
         rotationY: -Math.PI / 2,
-        offsetY: 0
+        offsetY: 0,
+        sensorWidth: 24.9
     }
 };
 
@@ -249,6 +336,7 @@ function applyCameraSettings(cameraData) {
         0
     );
 
+    cam.filmGauge = cameraConfigs[cameraData.modelType].sensorWidth;
     cam.setFocalLength(settings.focalLength);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld(true);
@@ -322,6 +410,7 @@ fbxLoader.load(
         });
 
         scene.add(james);
+        updateActor();
 
         // Play idle animation
         if (james.animations.length > 0) {
@@ -334,6 +423,49 @@ fbxLoader.load(
         console.error('Error loading James:', error);
     }
 );
+
+// =============================
+// ACTOR CONTROLS
+// =============================
+
+const actorX = document.getElementById('actorX');
+const actorY = document.getElementById('actorY');
+const actorZ = document.getElementById('actorZ');
+const actorRotation = document.getElementById('actorRotation');
+
+function updateActor() {
+    if (!james) return;
+
+    james.position.set(
+        Number(actorX.value),
+        Number(actorY.value),
+        Number(actorZ.value)
+    );
+
+    james.rotation.y = THREE.MathUtils.degToRad(
+        Number(actorRotation.value)
+    );
+}
+
+    const actorInputs = [
+        actorX,
+        actorY,
+        actorZ,
+        actorRotation
+    ];
+
+    actorInputs.forEach((input) => {
+        input.addEventListener('input', updateActor);
+    });
+
+    document.getElementById('resetActor').addEventListener('click', () => {
+        actorX.value = 2.5;
+        actorY.value = 0.11;
+        actorZ.value = -1;
+        actorRotation.value = 0;
+
+        updateActor();
+    });
 
 // Cinema camera controls
 const cameraX = document.getElementById('cameraX');
@@ -363,6 +495,7 @@ function shouldShowCameraGuide(cameraData) {
 // Update the selected camera
 function updateCinemaCamera() {
     const cameraData = getActiveCamera();
+    if (!cameraData) return;
 
     cameraData.settings = {
         x: Number(cameraX.value),
@@ -379,6 +512,7 @@ function updateCinemaCamera() {
 // Display the selected camera's settings
 function syncCameraControls() {
     const cameraData = getActiveCamera();
+    if (!cameraData) return;
     const settings = cameraData.settings;
 
     cameraX.value = settings.x;
@@ -391,8 +525,7 @@ function syncCameraControls() {
     focalLength.value = settings.focalLength;
     cameraType.value = cameraData.modelType;
 
-    previewInfo.textContent =
-        `Camera ${activeCameraId} | Live Camera Feed | 16:9`;
+    previewInfo.textContent = `${cameraConfigs[cameraData.modelType].name} | Live Camera Feed | 16:9`;
 }
 
 // Refresh camera dropdown
@@ -405,7 +538,7 @@ function refreshCameraList() {
         const option = document.createElement('option');
 
         option.value = id;
-        option.textContent = `Camera ${id}`;
+        option.textContent = `${cameraConfigs[cinemaCameras[id].modelType].name} (${id})`;
 
         activeCameraSelect.appendChild(option);
     });
@@ -413,7 +546,13 @@ function refreshCameraList() {
     activeCameraSelect.value = activeCameraId;
 
     addCameraButton.disabled = ids.length >= 2;
-    removeCameraButton.disabled = ids.length <= 1;
+    removeCameraButton.disabled = ids.length === 0;
+    activeCameraSelect.disabled = !ids.length;
+    if (!ids.length) {
+        activeCameraSelect.add(new Option("No active camera", ""));
+        previewInfo.textContent = "No active camera";
+    }
+    [...cameraInputs, cameraType, document.getElementById("resetCamera")].forEach(el => el.disabled = !ids.length);
 }
 
 // Switch active camera
@@ -440,11 +579,12 @@ addCameraButton.addEventListener('click', () => {
 
 // Remove camera
 removeCameraButton.addEventListener('click', () => {
-    if (Object.keys(cinemaCameras).length <= 1) {
+    if (Object.keys(cinemaCameras).length === 0) {
         return;
     }
 
     const cameraData = getActiveCamera();
+    if (!cameraData) return;
 
     cameraData.loadId++;
 
@@ -467,7 +607,14 @@ removeCameraButton.addEventListener('click', () => {
 
 // Change physical camera model
 cameraType.addEventListener('change', () => {
-    loadCameraModel(getActiveCamera(), cameraType.value);
+    const cameraData = getActiveCamera();
+    if (!cameraData) return;
+
+    loadCameraModel(cameraData, cameraType.value);
+    applyCameraSettings(cameraData);
+
+    refreshCameraList();
+    syncCameraControls();
 });
 
 // Camera input listeners
@@ -487,6 +634,7 @@ cameraInputs.forEach((input) => {
 // Reset selected camera
 document.getElementById('resetCamera').addEventListener('click', () => {
     const cameraData = getActiveCamera();
+    if (!cameraData) return;
 
     cameraData.settings = { ...cameraData.defaults };
 
@@ -587,6 +735,7 @@ panelResizer.addEventListener('pointermove', (event) => {
 
     togglePanel.addEventListener('click', () => {
         directorPanel.classList.toggle('hidden');
+        const isHidden = directorPanel.classList.contains('hidden');
 
         panelResizer.classList.toggle('hidden', isHidden);
 
@@ -631,12 +780,7 @@ resizeViews();
     viewResizeObserver.observe(viewport);
     viewResizeObserver.observe(preview);
 
-    // Lighting controls
-    const lights = {
-        key: keyLight,
-        fill: fillLight,
-        back: backLight
-    };
+
 
 // Collapsible settings
 const settingsSections = document.querySelectorAll(
@@ -657,65 +801,86 @@ document.getElementById('expandAll')
         });
     });
 
-const selectedLight = document.getElementById('selectedLight');
-const lightEnabled = document.getElementById('lightEnabled');
-const lightIntensity = document.getElementById('lightIntensity');
-const lightColor = document.getElementById('lightColor');
-
-const lightX = document.getElementById('lightX');
-const lightY = document.getElementById('lightY');
-const lightZ = document.getElementById('lightZ');
-
-const ambientIntensity = document.getElementById('ambientIntensity');
-
-// Update selected light
-function updateLight() {
-    const light = lights[selectedLight.value];
-
-    light.visible = lightEnabled.checked;
-    light.intensity = Number(lightIntensity.value);
-    light.color.set(lightColor.value);
-
-    light.position.set(
-        Number(lightX.value),
-        Number(lightY.value),
-        Number(lightZ.value)
-    );
+const selectedLight=document.getElementById('selectedLight');
+const lightEnabled=document.getElementById('lightEnabled');
+const lightIntensity=document.getElementById('lightIntensity');
+const lightColor=document.getElementById('lightColor');
+const lightX=document.getElementById('lightX'), lightY=document.getElementById('lightY'), lightZ=document.getElementById('lightZ');
+const lightPan=document.getElementById('lightPan'), lightTilt=document.getElementById('lightTilt');
+const ambientIntensity=document.getElementById('ambientIntensity');
+// Insert management controls into the existing HTML automatically.
+const toolsPanel=document.createElement('div');
+toolsPanel.innerHTML=`<label>Light Type</label><select id="fixtureType"><option value="softbox">Softbox</option><option value="umbrella">Umbrella</option><option value="spotlight">Spotlight</option></select><button id="addFixture">+ Add Light</button> <button id="removeFixture">Remove Light</button> <button id="clearFixtures">Remove All</button><label>Manipulation</label><select id="fixtureMode"><option value="translate">Move (W)</option><option value="rotate">Rotate (E)</option></select><label>Light Guides</label><select id="fixtureGuides"><option value="selected">Selected Light</option><option value="all">All Lights</option><option value="none">Hide Guides</option></select><label>Beam alignment offset (degrees)</label><input id="beamYaw" type="range" min="-180" max="180" step="1" value="0">`;
+selectedLight.after(toolsPanel);
+const el=id=>document.getElementById(id);
+const lightInputs=[lightEnabled,lightIntensity,lightColor,lightX,lightY,lightZ,lightPan,lightTilt,el('beamYaw')];
+const activeFixture=()=>studioLightModels.find(f=>f.id===selectedLight.value);
+function refreshLights(id=selectedLight.value){
+    selectedLight.replaceChildren(...studioLightModels.map(f=>new Option(`${fixtureTypes[f.type].name} (${f.id})`,f.id)));
+    if(!studioLightModels.length)selectedLight.add(new Option('No active light',''));
+    selectedLight.value=studioLightModels.some(f=>f.id===id)?id:(studioLightModels[0]?.id??'');
+    selectFixture();
 }
-
-// Display selected light settings
-function syncLightControls() {
-    const light = lights[selectedLight.value];
-
-    lightEnabled.checked = light.visible;
-    lightIntensity.value = light.intensity;
-    lightColor.value = '#' + light.color.getHexString();
-
-    lightX.value = light.position.x;
-    lightY.value = light.position.y;
-    lightZ.value = light.position.z;
+function selectFixture(){
+    const f=activeFixture();
+    lightInputs.forEach(i=>i.disabled=!f);
+    selectedLight.disabled=!f; el('removeFixture').disabled=!f; el('clearFixtures').disabled=!f;
+    if(f)transformControls.attach(f.rig); else transformControls.detach();
+    syncLightControls();
 }
-
-selectedLight.addEventListener('change', syncLightControls);
-
-const lightInputs = [
-    lightEnabled,
-    lightIntensity,
-    lightColor,
-    lightX,
-    lightY,
-    lightZ
-];
-
-lightInputs.forEach((input) => {
-    input.addEventListener('input', updateLight);
+function syncLightControls(){
+    const f=activeFixture(); if(!f)return;
+    const {rig,light}=f;
+    lightEnabled.checked=light.visible; lightIntensity.value=light.intensity; lightColor.value='#'+light.color.getHexString();
+    [lightX,lightY,lightZ].forEach((input,i)=>{const v=rig.position.getComponent(i); input.min=Math.min(Number(input.min),v);input.max=Math.max(Number(input.max),v);input.value=v;});
+    lightPan.value=THREE.MathUtils.radToDeg(rig.rotation.y); lightTilt.value=-THREE.MathUtils.radToDeg(rig.rotation.x); el('beamYaw').value=f.beamYaw??0;
+}
+function updateLight(event){
+    const f=activeFixture(); if(!f)return;
+    const input=event.target;
+    if(input===lightEnabled)f.light.visible=input.checked;
+    if(input===lightIntensity)f.light.intensity=Number(input.value);
+    if(input===lightColor)f.light.color.set(input.value);
+    if(input===lightX)f.rig.position.x=Number(input.value);
+    if(input===lightY)f.rig.position.y=Number(input.value);
+    if(input===lightZ)f.rig.position.z=Number(input.value);
+    if(input===lightPan)f.rig.rotation.y=THREE.MathUtils.degToRad(Number(input.value));
+    if(input===lightTilt)f.rig.rotation.x=-THREE.MathUtils.degToRad(Number(input.value));
+    if(input===el('beamYaw'))f.beamYaw=Number(input.value);
+}
+lightInputs.forEach(i=>i.addEventListener('input',updateLight));
+selectedLight.addEventListener('change',selectFixture);
+ambientIntensity.addEventListener('input',()=>ambientLight.intensity=Number(ambientIntensity.value));
+el('addFixture').disabled=true;
+el('addFixture').onclick=()=>addFixture(el('fixtureType').value);
+el('removeFixture').onclick=()=>{removeFixture(activeFixture());refreshLights();};
+el('clearFixtures').onclick=()=>{[...studioLightModels].forEach(removeFixture);refreshLights();};
+function setFixtureMode(mode){transformControls.setMode(mode);el('fixtureMode').value=mode;}
+el('fixtureMode').onchange=e=>setFixtureMode(e.target.value);
+transformControls.addEventListener('objectChange',syncLightControls);
+window.addEventListener('keydown',e=>{
+    if(e.target.matches('input,select,textarea,button')||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.key.toLowerCase()==='w')setFixtureMode('translate');
+    if(e.key.toLowerCase()==='e')setFixtureMode('rotate');
+    if(e.key==='Delete'&&transformControls.object){removeFixture(activeFixture());refreshLights();}
 });
-
-ambientIntensity.addEventListener('input', () => {
-    ambientLight.intensity = Number(ambientIntensity.value);
+const raycaster=new THREE.Raycaster(); let pointerStart;
+renderer.domElement.addEventListener('pointerdown',e=>{pointerStart={x:e.clientX,y:e.clientY,gizmo:transformControls.dragging||!!transformControls.axis};});
+renderer.domElement.addEventListener('pointerup',e=>{
+    if(e.button!==0||!pointerStart||pointerStart.gizmo||Math.hypot(e.clientX-pointerStart.x,e.clientY-pointerStart.y)>5)return;
+    const r=renderer.domElement.getBoundingClientRect();
+    raycaster.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);
+    const hits=raycaster.intersectObjects(studioLightModels.map(f=>f.model),true);
+    if(hits.length){let obj=hits[0].object;while(obj){const f=studioLightModels.find(f=>f.model===obj);if(f){selectedLight.value=f.id;selectFixture();return;}obj=obj.parent;}}
+    transformControls.detach();
 });
+refreshLights();
+loader.load('assets/models/studio-equipment.glb',gltf=>{
+    equipmentScene=gltf.scene;el('addFixture').disabled=false;
+    addFixture('softbox',5,3,80);addFixture('umbrella',-2,3,35);addFixture('spotlight',3,-3.5,60);
+    refreshLights(studioLightModels[0]?.id);transformControls.detach();
+},undefined,error=>console.error('Studio equipment failed to load',error));
 
-syncLightControls();
 
 // Animation loop
 const clock = new THREE.Clock();
@@ -730,6 +895,23 @@ function animate() {
     }
 
     controls.update();
+
+    studioLightModels.forEach(f=>{
+        // Synchronize the emitting surface
+        f.glow.visible = f.light.visible && f.light.intensity > 0;
+
+        f.glow.material.color.copy(f.light.color);
+        f.glow.material.emissive.copy(f.light.color);
+
+        f.glow.material.emissiveIntensity =
+        f.light.visible ? f.light.intensity / 40 : 0;
+
+        f.light.position.copy(f.rig.position);
+        const local=new THREE.Vector3(0,0,1).applyAxisAngle(new THREE.Vector3(0,1,0),THREE.MathUtils.degToRad(f.beamYaw??0));
+        f.guide.setDirection(local);
+        f.light.target.position.copy(f.light.position).addScaledVector(local.clone().applyQuaternion(f.rig.quaternion),10);
+        f.guide.visible=el('fixtureGuides').value==='all'||(el('fixtureGuides').value==='selected'&&f===activeFixture());
+    });
 
     // Synchronize all physical cameras
     Object.values(cinemaCameras).forEach((cameraData) => {
@@ -767,6 +949,8 @@ function animate() {
     renderer.render(scene, camera);
 
     // Hide editor helpers
+    transformControls.getHelper().visible=false;
+    studioLightModels.forEach(f=>f.guide.visible=false);
     grid.visible = false;
 
     Object.values(cinemaCameras).forEach((cameraData) => {
@@ -776,17 +960,19 @@ function animate() {
     const active = getActiveCamera();
 
     // Hide only the camera currently filming
-    if (active.model) {
+    if (active?.model) {
         active.model.visible = false;
     }
 
     // Render director's view
     if (!directorPanel.classList.contains('hidden')) {
-        previewRenderer.render(scene, active.camera);
+        if(active) previewRenderer.render(scene, active.camera);
+        else {previewRenderer.setClearColor(0x000000);previewRenderer.clear();}
     }
 
     // Restore visibility
-    if (active.model) {
+    transformControls.getHelper().visible=!!transformControls.object;
+    if (active?.model) {
         active.model.visible = true;
     }
 

@@ -122,6 +122,7 @@ canvas {
     padding: 10px;
     border: 1px solid #444;
     border-radius: 4px;
+    margin-bottom: 20px;
 }
 
 #resetCamera {
@@ -340,4 +341,22 @@ body.resizing {
     color: #aaa;
     text-align: center;
     margin-top: 10px;
+}
+
+#resetActor {
+    width: 100%;
+    padding: 10px;
+    background: #292929;
+    color: white;
+    border: 1px solid #444;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+#resetActor:hover {
+    background: #383838;
+}
+
+#selectedActor {
+    margin-bottom: 20px;
 }
