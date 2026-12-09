@@ -81,15 +81,19 @@
                 <option value="A">Super 35 Cinema (A)</option>
             </select>
 
+            <label>Camera Model</label>
+            <select id="cameraType">
+                <option value="camera1">Full-Frame Cinema</option>
+                <option value="camera2" selected>Super 35 Cinema</option>
+            </select>
+
             <button id="addCamera">+ Add Camera</button>
             <button id="removeCamera" disabled>Remove Camera</button>
 
             <label>Camera Guides</label>
             <select id="cameraGuides">
                 <option value="all">Show All Cameras</option>
-                <option value="selected" selected>
-                    Selected Camera Only
-                </option>
+                <option value="selected" selected>Selected Camera Only</option>
                 <option value="none">Hide All Guides</option>
             </select>
         </details>
@@ -98,12 +102,6 @@
 
         <details class="control-section">
             <summary>Camera Position</summary>
-
-            <label>Camera Model</label>
-            <select id="cameraType">
-                <option value="camera1">Full-Frame Cinema</option>
-                <option value="camera2" selected>Super 35 Cinema</option>
-            </select>
 
             <label>X - Horizontal</label>
             <input type="range" id="cameraX"

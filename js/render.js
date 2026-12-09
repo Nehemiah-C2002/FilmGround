@@ -64,6 +64,27 @@ export function init(shared) {
                 model.rotateY(config.rotationY);
 
                 model.visible = true;
+
+                // Keep tripod upright
+                if (cameraData.tripod) {
+                    const tripod = cameraData.tripod;
+
+                    tripod.quaternion.copy(cam.quaternion).invert();
+                    tripod.rotateY(-Math.PI / 2);
+
+                    tripod.position.set(0, -0.15, 0);
+                    tripod.position.applyQuaternion(
+                        cam.quaternion.clone().invert()
+                    );
+                    // Shift tripod backward underneath camera body
+                    tripod.position.z += 0.25;
+                    tripod.position.x += 0.17;
+
+                    tripod.scale.y = Math.max(
+                        0.1,
+                        (cam.position.y - 0.15) / 1.4
+                    );
+                }
             }
         });
 

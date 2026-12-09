@@ -51,7 +51,7 @@ export function init(shared) {
         name: 'IMAX 15/65 Film',
         scale: 1,
         rotationY: -Math.PI / 2,
-        offsetY: 0,
+        offsetY: -0.17,
         sensorWidth: 70.41
     }
     };
@@ -157,6 +157,60 @@ export function init(shared) {
                 });
 
                 shared.scene.add(cameraData.model);
+
+                                // Remove previous tripod
+                if (cameraData.tripod) {
+                    cameraData.camera.remove(cameraData.tripod);
+                    cameraData.tripod = null;
+                }
+
+                // Load tripod for IMAX camera
+                if (modelType === 'imax') {
+                    shared.loader.load(
+                        'assets/models/tripod.glb',
+                        (gltf) => {
+                            if (
+                                loadId !== cameraData.loadId ||
+                                cinemaCameras[cameraData.id] !== cameraData
+                            ) return;
+
+                            const tripod = gltf.scene;
+
+                            // Normalize tripod height
+                            const box = new THREE.Box3().setFromObject(tripod);
+                            const size = box.getSize(new THREE.Vector3());
+
+                            if (size.y <= 0) return;
+
+                            const scale = 1.4 / size.y;
+                            tripod.scale.multiplyScalar(scale);
+
+                            tripod.traverse((child) => {
+                                if (child.isMesh) {
+                                    child.castShadow = true;
+                                    child.receiveShadow = true;
+                                }
+                            });
+
+                            // Center the tripod and align its top
+                            box.setFromObject(tripod);
+                            const center = box.getCenter(new THREE.Vector3());
+
+                            const rig = new THREE.Group();
+
+                            tripod.position.x -= center.x;
+                            tripod.position.z -= center.z;
+                            tripod.position.y -= box.max.y;
+
+                            rig.add(tripod);
+
+                            cameraData.tripod = rig;
+                            cameraData.camera.add(rig);
+                        },
+                        undefined,
+                        (error) => console.error('Error loading tripod:', error)
+                    );
+                }
             },
             undefined,
             (error) => {

@@ -13,12 +13,51 @@ export function init(shared) {
         if(e.button!==0||!pointerStart||pointerStart.gizmo||Math.hypot(e.clientX-pointerStart.x,e.clientY-pointerStart.y)>5)return;
         const r=shared.renderer.domElement.getBoundingClientRect();
         raycaster.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),shared.camera);
-        if(shared.cameraMode){
-            const candidates=Object.values(shared.cinemaCameras).filter(c=>c.model);
-            const hits=raycaster.intersectObjects(candidates.map(c=>c.model),true);
-            if(hits.length){let obj=hits[0].object;while(obj){const c=candidates.find(c=>c.model===obj);if(c){if(!shared.recordingBusy()||c===shared.recordingCamera){shared.activeCameraId=c.id;shared.refreshCameraList();shared.syncCameraControls();shared.attachCameraGizmo();}return;}obj=obj.parent;}}
-            return;
+        // Select physical cameras in either control mode
+        const candidates = Object.values(shared.cinemaCameras)
+            .filter(c => c.model);
+
+        const cameraObjects = candidates.flatMap(c =>
+            [c.model, c.tripod].filter(Boolean)
+        );
+
+        const cameraHits = raycaster.intersectObjects(
+            cameraObjects, true
+        );
+
+        if (cameraHits.length) {
+            let obj = cameraHits[0].object;
+
+            while (obj) {
+                const c = candidates.find(camera =>
+                    camera.model === obj ||
+                    camera.tripod === obj
+                );
+
+                if (c) {
+                    if (
+                        !shared.recordingBusy() ||
+                        c === shared.recordingCamera
+                    ) {
+                        shared.activeCameraId = c.id;
+                        shared.refreshCameraList();
+                        shared.syncCameraControls();
+
+                        if (shared.cameraMode) {
+                            shared.attachCameraGizmo();
+                        } else {
+                            shared.transformControls.detach();
+                        }
+                    }
+
+                    return;
+                }
+
+                obj = obj.parent;
+            }
         }
+
+        if (shared.cameraMode) return;
         const hits=raycaster.intersectObjects(shared.studioLightModels.map(f=>f.model),true);
         if(hits.length){let obj=hits[0].object;while(obj){const f=shared.studioLightModels.find(f=>f.model===obj);if(f){shared.selectedLight.value=f.id;shared.selectFixture();return;}obj=obj.parent;}}
         shared.transformControls.detach();
