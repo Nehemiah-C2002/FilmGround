@@ -9,41 +9,46 @@ export function init(shared) {
     Object.defineProperty(shared, 'createCinemaCamera', { get: () => createCinemaCamera });
     Object.defineProperty(shared, 'loadCameraModel', { get: () => loadCameraModel });
     // Multi-camera system
-    const cameraConfigs = {
-        camera1: {
-            path: 'assets/models/camera1.glb',
-            name: 'Full-Frame Cinema',
-            scale: 0.3,
-            rotationY: Math.PI / 2,
-            offsetY: -0.6,
-            sensorWidth: 36
-        },
+const cameraConfigs = {
+    camera1: {
+        path: 'assets/models/camera1.glb',
+        name: 'Full-Frame Cinema',
+        scale: 0.3,
+        rotationY: Math.PI / 2,
+        offsetY: -0.6,
+        sensorWidth: 36,
+        lenses: [16, 24, 35, 50, 85, 135]
+    },
 
-        camera2: {
-            path: 'assets/models/camera2.glb',
-            name: 'Super 35 Cinema',
-            scale: 1.2,
-            rotationY: -Math.PI / 2,
-            offsetY: 0,
-            sensorWidth: 24.9
-        },
-
-        redDragon: {
-        path: 'assets/models/red-dragon.glb',
-        name: 'RED Dragon 8K',
-        scale: 1,
-        rotationY: 0,
+    camera2: {
+        path: 'assets/models/camera2.glb',
+        name: 'Super 35 Cinema',
+        scale: 1.2,
+        rotationY: -Math.PI / 2,
         offsetY: 0,
-        sensorWidth: 40.96
+        sensorWidth: 24.9,
+        lenses: [18, 24, 35, 50, 85]
+    },
+
+    redDragon: {
+        path: 'assets/models/red-dragon-clean.glb',
+        name: 'RED Dragon 8K',
+        scale: 0.15,
+        rotationY: THREE.MathUtils.degToRad(-40),
+        offsetY: 0,
+        sensorWidth: 40.96,
+        lenses: [14, 24, 35, 50, 85, 135]
     },
 
     vintage: {
         path: 'assets/models/vintage-camera.glb',
         name: 'Vintage 35mm Film',
-        scale: 1,
-        rotationY: 0,
-        offsetY: 0,
-        sensorWidth: 24.89
+        scale: 0.035,
+        rotationY: Math.PI,
+        offsetY: -1.6,
+        sensorWidth: 24.89,
+        guideOffsetY: 0.20,
+        lenses: [25, 35, 50, 75, 100]
     },
 
     imax: {
@@ -52,9 +57,21 @@ export function init(shared) {
         scale: 1,
         rotationY: -Math.PI / 2,
         offsetY: -0.17,
-        sensorWidth: 70.41
+        sensorWidth: 70.41,
+        aspectRatio: 1.43,
+        lenses: [40, 50, 65, 80, 110, 150]
+    },
+
+    freeCamera: {
+        path: null,
+        name: 'Free Camera',
+        scale: 1,
+        rotationY: 0,
+        offsetY: 0,
+        sensorWidth: 36,
+        lenses: [16, 24, 35, 50, 85, 135]
     }
-    };
+};
 
     const cinemaCameras = {};
     let activeCameraId = 'A';
@@ -104,7 +121,7 @@ export function init(shared) {
 
         cam.position.set(
             settings.x,
-            settings.y,
+            settings.y + (cameraConfigs[cameraData.modelType].guideOffsetY ?? 0),
             settings.z
         );
 
@@ -115,7 +132,7 @@ export function init(shared) {
             THREE.MathUtils.degToRad(settings.pan),
             0
         );
-
+        cam.aspect = cameraConfigs[cameraData.modelType].aspectRatio ?? (16 / 9);
         cam.filmGauge = cameraConfigs[cameraData.modelType].sensorWidth;
         cam.setFocalLength(settings.focalLength);
         cam.updateProjectionMatrix();
@@ -129,6 +146,20 @@ export function init(shared) {
         const loadId = ++cameraData.loadId;
 
         cameraData.modelType = modelType;
+        if (modelType === 'freeCamera') {
+        if (cameraData.model) {
+            shared.scene.remove(cameraData.model);
+            cameraData.model = null;
+        }
+
+        if (cameraData.tripod) {
+            cameraData.camera.remove(cameraData.tripod);
+            cameraData.tripod = null;
+        }
+
+        cameraData.config = config;
+        return;
+    }
 
         shared.loader.load(
             config.path,
@@ -146,8 +177,20 @@ export function init(shared) {
 
                 cameraData.config = config;
                 cameraData.model = gltf.scene;
-
                 cameraData.model.scale.setScalar(config.scale);
+
+                if (modelType === 'redDragon') {
+                    cameraData.model.traverse(child => {
+                        if (child.isMesh) {
+                            const box = new THREE.Box3().setFromObject(child);
+                            const size = box.getSize(new THREE.Vector3());
+
+                        if (size.x > size.y * 5 && size.z > size.y * 5)  {
+                            console.log(child.name, size);
+                        }
+                        }
+                    });
+                }
 
                 cameraData.model.traverse((child) => {
                     if (child.isMesh) {
@@ -165,7 +208,7 @@ export function init(shared) {
                 }
 
                 // Load tripod for IMAX camera
-                if (modelType === 'imax') {
+                if (modelType === 'imax' || modelType === 'redDragon') {
                     shared.loader.load(
                         'assets/models/tripod.glb',
                         (gltf) => {

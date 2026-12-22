@@ -315,9 +315,10 @@ body.resizing {
 }
 
 #camera-preview canvas {
-    width: 100% !important;
-    height: 100% !important;
     display: block;
+    max-width: 100%;
+    max-height: 100%;
+    flex-shrink: 0;
 }
 
 /* Fullscreen director preview */
@@ -331,9 +332,9 @@ body.resizing {
 }
 
 #preview-container:fullscreen #camera-preview {
-    width: min(100vw, calc((100vh - 40px) * 16 / 9));
+    width: min(100vw, calc((100vh - 40px) * var(--camera-aspect, 1.7777778)));
     height: auto;
-    aspect-ratio: 16 / 9;
+    aspect-ratio: var(--camera-aspect, 1.7777778);
     flex-shrink: 0;
 }
 
@@ -376,6 +377,6 @@ button:hover {border-color:#ffcc00;}button:disabled {opacity:.45;cursor:not-allo
 .preview-header {margin-bottom:8px;gap:5px;}
 #directorMonitor.floating {position:absolute;z-index:20;background:#191919;border:1px solid #666;border-radius:7px;padding:9px;resize:horizontal;overflow:auto;min-width:180px;box-shadow:0 5px 24px #0009;}
 #directorMonitor.floating .preview-header {cursor:move;touch-action:none;user-select:none;}
-#directorMonitor.floating #camera-preview {aspect-ratio:16/9;}
+#directorMonitor.floating #camera-preview {aspect-ratio: var(--camera-aspect, 1.7777778);}
 #directorMonitor .preview-info {margin-top:6px;}
 #recordStatus {font-size:13px;color:#ffcc00;}

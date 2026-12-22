@@ -12,8 +12,10 @@ import { init as initProject } from './project.js';
 import { init as initRender } from './render.js';
 import { init as initWorkspace } from './workspace.js';
 import { init as initControls } from './controls.js';
+import { init as initCollisions } from './collisions.js';
 
 const shared = {};
+initCollisions(shared); // collisions
 initScene(shared); // scene
 initFixtures(shared); // fixtures
 initCameras(shared); // cameras

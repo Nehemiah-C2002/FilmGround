@@ -224,6 +224,23 @@
             <input type="range" id="actorRotation"
                 min="-180" max="180" step="1" value="0">
 
+            <label for="actorAnimation">Actor Animation</label>
+
+            <select id="actorAnimation">
+                <option value="idle">Idle</option>
+                <option value="jumping">Jumping</option>
+                <option value="running">Running</option>
+                <option value="talking1">Talking 1</option>
+                <option value="talking2">Talking 2</option>
+                <option value="talking3">Talking 3</option>
+                <option value="phonePacing">Phone Pacing</option>
+                <option value="phoneTalking">Talking on Phone</option>
+                <option value="drinking">Drinking</option>
+                <option value="sitting">Sitting Idle</option>
+                <option value="sittingBending">Sitting Forward</option>
+            </select>
+
+            <button id="sitOnCouch">Sit on Couch</button>
             <button id="resetActor">Reset Actor</button>
         </details>
 
@@ -257,6 +274,7 @@
     </span>
 
 </footer>
+<script src="https://cdn.jsdelivr.net/npm/fix-webm-duration@1.0.6/fix-webm-duration.js"></script>
 
 <script type="module" src="js/main.js"></script>
 

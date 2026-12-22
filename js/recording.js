@@ -16,10 +16,10 @@ export function init(shared) {
 
     <p id="filmRemaining"
         style="font-size:26px; color:#f5c542; font-weight:bold;">
-        02:00
+        03:00
     </p>
 
-    <progress id="filmProgress" max="120" value="120"
+    <progress id="filmProgress" max="180" value="180"
         style="width:100%;">
     </progress>
 
@@ -33,9 +33,8 @@ export function init(shared) {
     document.querySelector('.settings-toolbar').before(productionPanel);
 
     const stamp = () => new Date().toISOString().replace(/[:.]/g, '-');
-    const IMAX_FILM_CAPACITY = 120;
-
-    let filmAtStart = 120;
+    const IMAX_FILM_CAPACITY = 180;
+    let filmAtStart = IMAX_FILM_CAPACITY;
     let filmStopTimer = null;
 
     function getFilmRemaining(camera) {
@@ -134,7 +133,9 @@ export function init(shared) {
         shared.removeCameraButton.disabled=busy||!shared.getActiveCamera();
         shared.activeCameraSelect.disabled=busy||!shared.getActiveCamera();
         shared.cameraType.disabled=busy||!shared.getActiveCamera();
-        shared.el('startRec').disabled = busy || !shared.getActiveCamera() || !shared.james || !shared.equipmentScene || !shared.getActiveCamera()?.model || typeof MediaRecorder === 'undefined' || !shared.previewRenderer.domElement.captureStream;
+        shared.el('startRec').disabled = busy || !shared.getActiveCamera() || !shared.james || !shared.equipmentScene ||
+        (!shared.getActiveCamera()?.model &&
+        shared.getActiveCamera()?.modelType !== 'freeCamera') || typeof MediaRecorder === 'undefined' || !shared.previewRenderer.domElement.captureStream;
         shared.el('stopRec').disabled = !busy || shared.recorder.state === 'inactive';
         shared.el('saveRec').disabled = busy || !shared.recordedBlob;
         shared.el('saveProject').disabled = busy || !shared.equipmentScene || !shared.james;
@@ -156,10 +157,12 @@ export function init(shared) {
             if (filmAtStart <= 0) {
                 throw new Error('IMAX film empty. Reload film first.');
             }
-            // Keep a fixed 16:9 canvas size for the duration of the recording.
-            shared.previewRenderer.setSize(1280,720,false);
+            // Set recording resolution based on the camera format.
+            const isIMAX = shared.recordingCamera.modelType === 'imax';
+
+            shared.previewRenderer.setSize(isIMAX ? 1430 : 1280, isIMAX ? 1000 : 720, false);
             shared.recordingStream = shared.previewRenderer.domElement.captureStream(30);
-            const mimeType = ['video/webm;codecs=vp8','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+            const mimeType = ['video/mp4;codecs=avc1.42001f','video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8','video/webm'].find(t => MediaRecorder.isTypeSupported(t));
             if (!mimeType) throw new Error('WebM recording is not supported in this browser.');
             const chunks = [];
             shared.recorder = new MediaRecorder(shared.recordingStream,{mimeType,videoBitsPerSecond:5000000});
@@ -167,14 +170,51 @@ export function init(shared) {
             let failed = false;
             current.ondataavailable = e => {if(e.data.size) chunks.push(e.data);};
             current.onerror = () => {failed=true; shared.el('recordStatus').textContent='Recording failed'; if(current.state!=='inactive') current.stop();};
-            current.onstop = () => {
+            current.onstop = async () => {
                 clearTimeout(filmStopTimer);
                 filmStopTimer = null;
-                if (!failed && chunks.length) shared.recordedBlob = new Blob(chunks,{type:current.mimeType});
-                shared.recordingStream.getTracks().forEach(t=>t.stop());
-                shared.recorder=null; shared.recordingStream=null; shared.recordingCamera=null;
+
+                const duration = performance.now() - shared.recordingStarted;
+
+                shared.el('recordStatus').textContent = 'Processing video...';
+
+                if (!failed && chunks.length) {
+                    const rawBlob = new Blob(chunks, {
+                        type: current.mimeType
+                    });
+
+                    shared.recordedBlob = rawBlob;
+
+                    try {
+                        if (typeof window.ysFixWebmDuration === 'function') {
+                            shared.recordedBlob = await new Promise(resolve => {
+                                window.ysFixWebmDuration(
+                                    rawBlob,
+                                    duration,
+                                    resolve,
+                                    { logger: false }
+                                );
+                            });
+                        }
+                    } catch (error) {
+                        console.warn('Video duration repair failed:', error);
+                    }
+                }
+
+                shared.recordingStream.getTracks().forEach(t => t.stop());
+
+                shared.recorder = null;
+                shared.recordingStream = null;
+                shared.recordingCamera = null;
+
                 shared.resizeViews();
-                shared.el('recordStatus').textContent=failed?'Recording failed':chunks.length?'Recording ready to save':'No video captured';
+
+                shared.el('recordStatus').textContent = failed
+                    ? 'Recording failed'
+                    : chunks.length
+                        ? 'Recording ready to save'
+                        : 'No video captured';
+
                 updateProductionControls();
             };
             current.start(1000); shared.recordedBlob=null; shared.recordingStarted=performance.now();
@@ -204,6 +244,15 @@ export function init(shared) {
     }
 };
     shared.el('saveRec').onclick = () => {
-        if(shared.recordedBlob) downloadBlob(shared.recordedBlob,`FilmGround-${stamp()}.webm`);
+        if (!shared.recordedBlob) return;
+
+        const extension = shared.recordedBlob.type.includes('mp4')
+            ? 'mp4'
+            : 'webm';
+
+        downloadBlob(
+            shared.recordedBlob,
+            `FilmGround-${stamp()}.${extension}`
+        );
     };
 }

@@ -18,6 +18,7 @@ export function init(shared) {
     Object.defineProperty(shared, 'controls', { get: () => controls });
     Object.defineProperty(shared, 'grid', { get: () => grid });
     Object.defineProperty(shared, 'monitorFloating', { get: () => monitorFloating, set: value => { monitorFloating = value; } });
+
     let cameraMode = false, monitorFloating = false;
     const viewport = document.getElementById('viewport');
 
@@ -26,8 +27,12 @@ export function init(shared) {
     scene.background = new THREE.Color(0x252525);
 
     // Camera
-    const camera = new THREE.PerspectiveCamera(60, viewport.clientWidth / 
-        viewport.clientHeight, 0.1, 1000);
+    const camera = new THREE.PerspectiveCamera(
+        60,
+        viewport.clientWidth / viewport.clientHeight,
+        0.1,
+        1000
+    );
 
     camera.position.set(8, 5, 9);
 
@@ -60,6 +65,8 @@ export function init(shared) {
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.target.set(0, 1.5, -1);
+    controls.update();
+    shared.freeFlyActive = false;
 
     // Object manipulation controls
     const transformControls = new TransformControls(
@@ -76,7 +83,7 @@ export function init(shared) {
     transformControls.addEventListener(
         'dragging-changed',
         (event) => {
-            controls.enabled = !event.value;
+            controls.enabled = !event.value && !shared.freeFlyActive;
         }
     );
 
@@ -102,8 +109,6 @@ export function init(shared) {
 
         return light;
     }
-
-
 
     // Studio floor
     const floor = new THREE.Mesh(
@@ -133,41 +138,94 @@ export function init(shared) {
         return mesh;
     }
 
-    // Studio walls
-    const backWall = createBox(12, 5, 0.2, 0xb8a58c, 0, 2.5, -5);
-    const sideWall = createBox(0.2, 5, 10, 0x8c8275, -6, 2.5, 0);
+    // =============================
+    // STUDIO WALLS
+    // =============================
+
+    const backWall = createBox(
+        12, 5, 0.2, 0xb8a58c, 0, 2.5, -5
+    );
+
+    const sideWall = createBox(
+        0.2, 5, 10, 0x8c8275, -6, 2.5, 0
+    );
+
+    // Register wall collisions
+    shared.registerCollider(backWall, 'backWall', 'wall');
+    shared.registerCollider(sideWall, 'sideWall', 'wall');
 
     // Studio flooring
-    const studioFloor = createBox(12, 0.1, 10, 0x806044, 0, 0.06, 0);
+    const studioFloor = createBox(
+        12, 0.1, 10, 0x806044, 0, 0.06, 0
+    );
 
-    // Couch
-    createBox(3.5, 0.4, 1.3, 0x354b45, 0, 0.45, -3);
-    createBox(3.5, 1.2, 0.3, 0x354b45, 0, 1.1, -3.5);
+    // =============================
+    // COUCH
+    // =============================
+
+    const couchSeat = createBox(
+        3.5, 0.4, 1.3, 0x354b45, 0, 0.45, -3
+    );
+
+    const couchBack = createBox(
+        3.5, 1.2, 0.3, 0x354b45, 0, 1.1, -3.5
+    );
 
     // Couch armrests
-    createBox(0.3, 0.7, 1.3, 0x354b45, -1.6, 0.85, -3);
-    createBox(0.3, 0.7, 1.3, 0x354b45, 1.6, 0.85, -3);
+    const couchLeft = createBox(
+        0.3, 0.7, 1.3, 0x354b45, -1.6, 0.85, -3
+    );
+
+    const couchRight = createBox(
+        0.3, 0.7, 1.3, 0x354b45, 1.6, 0.85, -3
+    );
+
+    // Register couch collisions separately
+    shared.registerCollider(couchSeat, 'couchSeat');
+    shared.registerCollider(couchBack, 'couchBack');
+    shared.registerCollider(couchLeft, 'couchLeft');
+    shared.registerCollider(couchRight, 'couchRight');
 
     // Couch legs
     for (const x of [-1.45, 1.45]) {
         for (const z of [-3.5, -2.5]) {
-            createBox(0.15, 0.14, 0.15, 0x292929, x, 0.18, z);
+            createBox(
+                0.15, 0.14, 0.15,
+                0x292929, x, 0.18, z
+            );
         }
     }
 
-    // Coffee table
-    createBox(2, 0.15, 1, 0x38291e, 0, 0.65, -0.8);
+    // =============================
+    // COFFEE TABLE
+    // =============================
+
+    const coffeeTable = createBox(
+        2, 0.15, 1, 0x38291e, 0, 0.65, -0.8
+    );
+
+    // Register table collision
+    shared.registerCollider(coffeeTable, 'coffeeTable');
 
     // Table legs
     for (const x of [-0.85, 0.85]) {
         for (const z of [-1.15, -0.45]) {
-            createBox(0.12, 0.5, 0.12, 0x222222, x, 0.35, z);
+            createBox(
+                0.12, 0.5, 0.12,
+                0x222222, x, 0.35, z
+            );
         }
     }
 
     // Rug
-    createBox(5, 0.02, 4, 0x9c8067, 0, 0.13, -1.5);
+    createBox(
+        5, 0.02, 4, 0x9c8067, 0, 0.13, -1.5
+    );
 
     // 3D model loader
     const loader = new GLTFLoader();
+
+    console.log(
+        `Collision system: ${shared.colliders.length} objects registered`
+    );
 }

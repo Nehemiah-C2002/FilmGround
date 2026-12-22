@@ -16,9 +16,14 @@ export function init(shared) {
 
         if (shared.mixer) {
             shared.mixer.update(delta);
+            shared.updateActorCollisions?.();
         }
 
-        shared.controls.update();
+        if (shared.freeFlyActive) {
+        shared.updateFreeFly(Math.min(delta, 0.05));
+        } else {
+            shared.controls.update();
+        }
 
         shared.studioLightModels.forEach(f=>{
             // Synchronize the emitting surface
@@ -50,7 +55,16 @@ export function init(shared) {
                 const config = cameraData.config;
 
                 model.position.copy(cam.position);
-                model.quaternion.copy(cam.quaternion);
+                model.position.y -= (config.guideOffsetY ?? 0);
+                if (cameraData.modelType === 'vintage') {
+                    model.rotation.set(
+                        0,
+                        THREE.MathUtils.degToRad(cameraData.settings.pan),
+                        0
+                    );
+                } else {
+                    model.quaternion.copy(cam.quaternion);
+                }
 
                 const offset = new THREE.Vector3(
                     0,

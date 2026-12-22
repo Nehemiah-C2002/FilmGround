@@ -69,11 +69,39 @@ export function init(shared) {
         cameraPan.value = settings.pan;
         cameraTilt.value = settings.tilt;
 
-        if(!Array.from(focalLength.options).some(o=>Number(o.value)===settings.focalLength)){focalLength.add(new Option(`${settings.focalLength}mm`,settings.focalLength));}
+        const lenses = shared.cameraConfigs[cameraData.modelType].lenses
+            ?? [24, 35, 50, 85];
+
+        if (focalLength.dataset.cameraType !== cameraData.modelType) {
+            focalLength.replaceChildren(...lenses.map(mm => new Option(`${mm}mm`, mm))
+            );
+
+            focalLength.dataset.cameraType = cameraData.modelType;
+        }
+
+        if (!lenses.includes(settings.focalLength)) {
+            settings.focalLength = lenses.reduce((closest, mm) =>
+                Math.abs(mm - settings.focalLength) <
+                Math.abs(closest - settings.focalLength)
+                    ? mm : closest
+            );
+
+            shared.applyCameraSettings(cameraData);
+        }
         focalLength.value = settings.focalLength;
         cameraType.value = cameraData.modelType;
 
-        previewInfo.textContent = `${shared.cameraConfigs[cameraData.modelType].name} | Live Camera Feed | 16:9`;
+        const aspectLabel = cameraData.modelType === 'imax'
+            ? '1.43:1'
+            : '16:9';
+
+        previewInfo.textContent =
+            `${shared.cameraConfigs[cameraData.modelType].name} | Live Camera Feed | ${aspectLabel}`;
+
+        if (shared.lastPreviewAspect !== aspectLabel) {
+            shared.lastPreviewAspect = aspectLabel;
+            shared.resizeViews?.();
+        }
     }
 
     // Refresh camera dropdown

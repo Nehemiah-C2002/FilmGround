@@ -18,13 +18,43 @@ export function init(shared) {
             );
         }
 
-        if (!shared.recordingBusy() && shared.preview.clientWidth > 0 && shared.preview.clientHeight > 0) {
-            shared.previewRenderer.setSize(
-                shared.preview.clientWidth,
-                shared.preview.clientHeight,
-                false
-            );
+    const activeCamera = shared.getActiveCamera();
+    const aspect = activeCamera?.camera.aspect ?? (16 / 9);
+    shared.preview.style.aspectRatio = String(aspect);
+    shared.preview.style.setProperty('--camera-aspect', String(aspect));
+    shared.preview.style.aspectRatio = String(aspect);
+
+    const availableWidth = shared.preview.clientWidth;
+    const availableHeight = shared.preview.clientHeight;
+
+    if (availableWidth > 0 && availableHeight > 0) {
+
+        let width = availableWidth;
+        let height = width / aspect;
+
+        if (height > availableHeight) {
+            height = availableHeight;
+            width = height * aspect;
         }
+
+        width = Math.floor(width);
+        height = Math.floor(height);
+
+        const canvas = shared.previewRenderer.domElement;
+
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+        canvas.style.display = 'block';
+
+        shared.preview.style.display = 'flex';
+        shared.preview.style.alignItems = 'center';
+        shared.preview.style.justifyContent = 'center';
+        shared.preview.style.backgroundColor = '#000';
+
+        if (!shared.recordingBusy()) {
+            shared.previewRenderer.setSize(width, height, false);
+        }
+    }
     }
 
     window.addEventListener('resize', resizeViews);
