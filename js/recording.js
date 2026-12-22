@@ -186,8 +186,7 @@ export function init(shared) {
                     shared.recordedBlob = rawBlob;
 
                     try {
-                        if (typeof window.ysFixWebmDuration === 'function') {
-                            shared.recordedBlob = await new Promise(resolve => {
+                            if (rawBlob.type.includes('webm') && typeof window.ysFixWebmDuration=== 'function') {                            shared.recordedBlob = await new Promise(resolve => {
                                 window.ysFixWebmDuration(
                                     rawBlob,
                                     duration,
@@ -217,7 +216,7 @@ export function init(shared) {
 
                 updateProductionControls();
             };
-            current.start(1000); shared.recordedBlob=null; shared.recordingStarted=performance.now();
+            current.start(); shared.recordedBlob=null; shared.recordingStarted=performance.now();
             if (shared.recordingCamera.modelType === 'imax') {
             filmStopTimer = setTimeout(() => {
                 shared.recordingCamera.filmRemaining = 0;
